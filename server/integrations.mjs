@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import nodemailer from 'nodemailer';
 
-async function jsonRequest(url, { body, headers, ...options } = {}) {
+async function jsonRequest(url, { body, headers, timeout = 15_000, ...options } = {}) {
   const response = await fetch(url, {
     ...options,
     body,
     headers: { Accept: 'application/json', ...headers },
     redirect: 'error',
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (response.status === 204) return {};
   const data = await response.json().catch(() => null);
@@ -41,12 +41,8 @@ export function createPyrus(env) {
     return inFlight;
   }
 
-  return async function pyrus(method, path, body) {
-    const request = () => jsonRequest('https://api.pyrus.com' + path, {
-      method,
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+  async function send(method, path, body, headers, timeout) {
+    const request = () => jsonRequest('https://api.pyrus.com' + path, { method, headers: { Authorization: 'Bearer ' + token, ...headers }, body, timeout });
     await authenticate();
     try {
       return await request();
@@ -56,7 +52,16 @@ export function createPyrus(env) {
       await authenticate();
       return request();
     }
+  }
+
+  const pyrus = (method, path, body) => send(method, path, body === undefined ? undefined : JSON.stringify(body), { 'Content-Type': 'application/json' });
+  // Загрузка файла в Pyrus: возвращает { guid, md5_hash }; guid затем указывается в поле-файле.
+  pyrus.upload = (filename, buffer, contentType = 'application/octet-stream') => {
+    const form = new FormData();
+    form.append('file', new Blob([buffer], { type: contentType }), filename);
+    return send('POST', '/v4/files/upload', form, {}, 60_000);
   };
+  return pyrus;
 }
 
 export function createMango(env) {

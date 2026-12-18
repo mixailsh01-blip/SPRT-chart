@@ -560,3 +560,41 @@ test('только роль 1331872 меняет ежедневные отмет
   assert.equal((await save(mark)).status, 403);
   assert.equal((await attendanceExport(report)).status, 403);
 });
+
+test('сессия входа не истекает по времени: сохраняется в базе без срока и работает после перезапуска', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'sprt-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, 'portal.sqlite');
+  const mail = [];
+  const pyrus = async (method, path) => {
+    if (path === '/v4/members') return { members: [member] };
+    if (path === '/v4/roles') return { roles: [{ id: 1329637 }] };
+    throw new Error('Unexpected API: ' + method + ' ' + path);
+  };
+  const dependencies = {
+    pyrus, env, sendMail: async message => { mail.push(message); },
+    mango: async () => assert.fail('Mango disabled'),
+  };
+  const db = openDatabase(filename);
+  const portal = createPortal({ ...dependencies, db });
+  assert.equal((await portal.act(request('auth.start', { identifier: member.email }))).status, 200);
+  const code = mail[0].text.match(/Код: (\d{6})/)[1];
+  const login = await portal.act(request('auth.verify', { identifier: member.email, code }));
+  assert.equal(login.status, 200);
+  const token = login.body.data.sessionToken;
+  const stored = Object.values(db.read('auth').sessions);
+  assert.equal(stored.length, 1);
+  assert.equal('exp' in stored[0], false); // сессия бессрочная
+  const restarted = createPortal({ ...dependencies, db: openDatabase(filename) });
+  assert.equal((await restarted.act(request('auth.me', {}, token))).status, 200);
+  // даже если у старой записи остался срок в прошлом, вход больше не сбрасывается
+  const file = openDatabase(filename);
+  const auth = file.read('auth');
+  const [key] = Object.keys(auth.sessions);
+  auth.sessions[key] = { ...auth.sessions[key], exp: 1 };
+  file.write('auth', auth);
+  const legacy = createPortal({ ...dependencies, db: openDatabase(filename) });
+  assert.equal((await legacy.act(request('auth.me', {}, token))).status, 200);
+  assert.equal((await legacy.act(request('auth.logout', {}, token))).status, 200);
+  assert.equal((await legacy.act(request('auth.me', {}, token))).status, 401);
+});

@@ -3,6 +3,15 @@
 
 <head>
   <meta charset="UTF-8" />
+  <script>
+    // Ссылка клиента на КП (?kp=TOKEN): показываем только страницу КП, без портала
+    (function () {
+      var m = location.search.match(/[?&]kp=([A-Za-z0-9]+)/);
+      if (!m) return;
+      window.__KP_CLIENT = true;
+      import("./js/kp-tab.js?v=20").then(function (mod) { mod.renderClientPage(m[1]); });
+    })();
+  </script>
   <title>СПРТ · График смен</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <script>
@@ -24,6 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css?v=48" />
+  <link rel="stylesheet" href="css/kp-tab.css?v=13" />
   <script>
     // iOS Safari игнорирует user-scalable=no — отключаем масштабирование жестом явно
     if ("ontouchstart" in window) {
@@ -37,8 +47,8 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   </script>
   <!-- Все модули грузятся параллельно, а не цепочкой импортов -->
-  <link rel="modulepreload" href="js/app.js?v=83" />
-  <link rel="modulepreload" href="js/config.js?v=10" />
+  <link rel="modulepreload" href="js/app.js?v=84" />
+  <link rel="modulepreload" href="js/config.js?v=11" />
   <link rel="modulepreload" href="js/api/apiClient.js?v=7" />
   <link rel="modulepreload" href="js/api/pyrusClient.js" />
   <link rel="modulepreload" href="js/utils/logger.js" />
@@ -119,18 +129,16 @@
     <div id="main-screen" class="hidden">
       <div class="top-bar">
         <div class="top-bar-left">
-          <div class="brand-row">
-            <svg class="sprt-logo" viewBox="0 0 440 100" role="img" aria-label="SPRT">
-            <rect class="box" x="0" y="0" width="100" height="100" rx="22"/>
-            <rect class="box" x="113" y="0" width="100" height="100" rx="22"/>
-            <rect class="box" x="226" y="0" width="100" height="100" rx="22"/>
-            <rect class="box" x="339" y="0" width="100" height="100" rx="22"/>
-            <text class="letter" x="50" y="72" font-size="64" text-anchor="middle">S</text>
-            <text class="letter" x="163" y="72" font-size="64" text-anchor="middle">P</text>
-            <text class="letter" x="276" y="72" font-size="64" text-anchor="middle">R</text>
-            <text class="letter" x="389" y="72" font-size="64" text-anchor="middle">T</text>
-        </svg>
-            <h2 id="main-title">График смен</h2>
+          <h2 id="main-title" class="visually-hidden">График работы</h2>
+          <div class="view-tabs-wrap">
+          <button type="button" class="view-tabs-arrow" data-tabs-scroll="-1" aria-label="Назад">‹</button>
+          <nav class="view-tabs" aria-label="Разделы">
+            <button type="button" class="view-tab active" data-view-tab="schedule">График работы</button>
+            <button type="button" class="view-tab" data-view-tab="kp">КП</button>
+            <button type="button" class="view-tab" data-view-tab="invoices">Счета</button>
+            <button type="button" class="view-tab" data-view-tab="card">Карта SPRT</button>
+          </nav>
+          <button type="button" class="view-tabs-arrow" data-tabs-scroll="1" aria-label="Вперёд">›</button>
           </div>
         </div>
 
@@ -161,6 +169,7 @@
           </div>
 
           <!-- Профиль: аватар с фото из Pyrus (или инициалами), выпадающее меню — тема/выход -->
+          <span class="top-user" id="top-user-name"></span>
           <div class="profile-menu">
             <button type="button" class="avatar-btn" id="btn-profile" aria-haspopup="true" aria-expanded="false" title="Профиль">
               <img id="profile-avatar-img" class="avatar-img hidden" alt="" />
@@ -195,6 +204,9 @@
           </div>
         </div>
       </div>
+
+      <div id="kp-view" class="hidden"></div>
+      <div id="stub-view" class="hidden"><div class="stub-box"><div class="stub-ico" id="stub-ico"></div><h3 id="stub-title"></h3><p>Раздел в разработке — расскажу, что здесь будет.</p></div></div>
 
       <div id="schedule-view">
         <div class="schedule-container">
@@ -267,7 +279,8 @@
   </div>
 
   <script src="js/shift-colors.js?v=3"></script>
-  <script type="module" src="js/app.js?v=83"></script>
+  <script type="module">if (!window.__KP_CLIENT) import("./js/app.js?v=84");</script>
+  <script type="module" src="js/kp-tab.js?v=20"></script>
 </body>
 
 </html>

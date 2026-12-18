@@ -30,6 +30,7 @@ export const API_ACTIONS = Object.freeze({
   ATTENDANCE_LIST: "attendance.list",
   ATTENDANCE_SAVE: "attendance.save",
   ATTENDANCE_EXPORT: "attendance.export",
+  CITIES_LIST: "cities.list",
 });
 
 const PUBLIC_ACTIONS = new Set([API_ACTIONS.AUTH_START, API_ACTIONS.AUTH_VERIFY, API_ACTIONS.AUTH_LINK]);
