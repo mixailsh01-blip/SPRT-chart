@@ -51,7 +51,6 @@ const HR_ROLE = 1300681; // менеджер по персоналу: согла
 const CODE_TTL_MS = 5 * 60 * 1000;
 const RESEND_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_VACATION_DAYS = 90;
 const LOCAL_OFFSET_MS = 240 * 60 * 1000; // UTC+4
 const DAILY_LUNCH_BUDGET_MS = 60 * 60 * 1000; // суммарно 1 час обеда в сутки — можно расходовать за сколько угодно заходов
@@ -71,7 +70,8 @@ export async function handleAction({ request, store, telephony, lunches, schedul
   store.sessions = store.sessions || {};
   const now = Date.now();
   for (const [k, v] of Object.entries(store.codes)) if (!v || v.exp < now - 3600e3) delete store.codes[k];
-  for (const [k, v] of Object.entries(store.sessions)) if (!v || v.exp < now) delete store.sessions[k];
+  // Сессии не истекают по времени — вход держится до явного выхода (auth.logout)
+  for (const [k, v] of Object.entries(store.sessions)) if (!v) delete store.sessions[k];
 
   const hmac = (s) => crypto.createHmac('sha256', store.secret).update(String(s)).digest('hex');
   const ok = (data, email, extra = {}) => ({ status: 200, body: { ok: true, data }, email: email || null, ...extra });
@@ -420,7 +420,6 @@ export async function handleAction({ request, store, telephony, lunches, schedul
         email,
         name: m ? `${m.last_name} ${m.first_name}`.trim() : email,
         roles,
-        exp: now + SESSION_TTL_MS,
       };
       store.sessions[hmac(`s:${token}`)] = s;
       return ok({ sessionToken: token, ...userPayload(s) });
@@ -444,7 +443,6 @@ export async function handleAction({ request, store, telephony, lunches, schedul
         email,
         name: m ? `${m.last_name} ${m.first_name}`.trim() : email,
         roles,
-        exp: now + SESSION_TTL_MS,
       };
       store.sessions[hmac(`s:${token}`)] = s;
       return ok({ sessionToken: token, ...userPayload(s) });

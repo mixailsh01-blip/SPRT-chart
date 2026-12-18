@@ -41,7 +41,7 @@
       "departmentItemId": null,
       "orgDepartmentIds": [],
       "editRoles": [
-        1329637
+        1324936
       ],
       "memberRoles": [
         1329812
@@ -88,6 +88,54 @@
   },
   "management": {
     "topManagementIds": []
+  },
+  "kp": {
+    "roles": [
+      1324936
+    ],
+    "mapSource": 1436667,
+    "mapFields": {
+      "city": 72,
+      "region": 71,
+      "street": 68
+    },
+    "invoices": {
+      "form": 1436667,
+      "fields": {
+        "uid": 59,
+        "name": 60,
+        "dealer": 62,
+        "manager": 78
+      },
+      "dealers": [],
+      "monthsBack": 12
+    },
+    "invoiceSync": {
+      "enabled": false,
+      "form": 2487939,
+      "cardForm": 1524069,
+      "fields": {
+        "year": 2,
+        "month": 3,
+        "client": 4,
+        "manager": 5,
+        "table": 6
+      },
+      "columns": {
+        "file": 7,
+        "number": 8,
+        "sum": 9,
+        "date": 10,
+        "paid": 11,
+        "status": 12,
+        "confirm": 13
+      },
+      "deleteCancelled": true,
+      "card": {
+        "uid": 12,
+        "manager": null
+      }
+    }
   },
   "timezone": {
     "localOffsetMin": 240

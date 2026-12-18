@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { handleAction, SCHEDULE_REGISTER_PATH } from './actions.mjs';
 import { createAutomations } from './automations.mjs';
 import { findSession } from './sessions.mjs';
+import { createCities } from './cities.mjs';
+import { createInvoices } from './invoices.mjs';
+import { createInvoiceSync } from './invoice-sync.mjs';
+import { createPpIiko } from './pp-iiko.mjs';
 
 const MINUTE = 60_000;
 const RECENT_UPDATE_MS = 30 * MINUTE;
@@ -22,6 +26,10 @@ export function createPortal({ db, pyrus, mango, sendMail, env }) {
   }
 
   const jobs = createAutomations({ db, pyrus, mango, sendMail, env });
+  const cities = createCities({ db, pyrus });
+  const pp = createPpIiko(env);
+  const invoiceSync = createInvoiceSync({ pyrus, pp, onSynced: ({ uid }) => invoices.refreshClient(uid) }); // запись в Pyrus выключена настройкой kp.invoiceSync.enabled
+  const invoices = createInvoices({ db, pyrus, pp, sync: invoiceSync }); // вкладка «Счета»: клиенты из Pyrus, счета и PDF из кабинета iiko (только чтение)
 
   async function readWithRecentUpdates(method, path, body) {
     const data = await pyrus(method, path, body);
@@ -116,6 +124,8 @@ export function createPortal({ db, pyrus, mango, sendMail, env }) {
   }
 
   async function tick(now = Date.now()) {
+    invoices.tick(); // счета: первичная загрузка и ночное обновление в фоне
+    cities.tick(); // города для карты: первичная загрузка и ночное обновление (в фоне, очередь не блокирует)
     if (await jobs.tickLunches(now)) groupRequested = true;
     if (now - lastSync >= 10 * MINUTE || (requestedSync && requestedSync <= now)) {
       await jobs.sync(now);
@@ -136,7 +146,13 @@ export function createPortal({ db, pyrus, mango, sendMail, env }) {
       scheduleListeners.add(listener);
       return () => scheduleListeners.delete(listener);
     },
-    act: request => serialize(() => action(request)),
+    // cities.list не ставим в общую очередь: чтение реестра и геокодирование не должны задерживать остальные действия
+    act: request => {
+      const name = request.body?.action;
+      if (name === 'cities.list') return cities.handle(request, store);
+      if (typeof name === 'string' && name.startsWith('invoices.')) return invoices.handle(request, store); // долгий обход кабинета не блокирует очередь
+      return serialize(() => action(request));
+    },
     tick: () => serialize(() => tick()),
     pollResends: () => serialize(() => jobs.pollResends(action)),
   };

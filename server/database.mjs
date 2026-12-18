@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { createInvoiceStore } from './invoice-store.mjs';
 
 export function openDatabase(filename) {
   const db = new DatabaseSync(filename);
@@ -29,10 +30,13 @@ export function openDatabase(filename) {
 
   const read = db.prepare('SELECT value FROM state WHERE key = ?');
   const write = db.prepare('INSERT INTO state VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  const readState = key => JSON.parse(read.get(key)?.value ?? 'null');
+  const writeState = (key, value) => write.run(key, JSON.stringify(value));
   return {
     ...tables,
-    read: key => JSON.parse(read.get(key)?.value ?? 'null'),
-    write: (key, value) => write.run(key, JSON.stringify(value)),
+    read: readState,
+    write: writeState,
+    invoiceStore: createInvoiceStore(db, { read: readState, write: writeState }), // счета для вкладки «Счета»: таблицы invoice_clients и invoices
     transaction(work) {
       db.exec('BEGIN IMMEDIATE');
       try {

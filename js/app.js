@@ -278,6 +278,7 @@ const state = {
   employeeOrderByLine: makeByLine(() => []),
   swap: null, // обмен сменами: выбранная первая смена { line, employeeId, employeeName, day, year, monthIndex, shift }
 };
+window.__sprtAuth = state.auth; // для js/kp-tab.js: доступ к новым вкладкам по роли
 
 const DEFAULT_AUTH_PERMISSIONS = buildDefaultPermissions();
 
@@ -497,8 +498,6 @@ function isOwnEmployeeId(employeeId) {
 // -----------------------------
 
 const AUTH_STORAGE_KEY = config.storage.auth.key;
-const AUTH_TTL_MS =
-  Number(config.storage.auth.sessionTtlMs ?? config.storage.auth.ttlMs) || 0; // 7 дней
 const AUTH_COOKIE_DAYS = config.storage.auth.cookieDays;
 
 const AUTH_METHOD = `code:${config.auth?.provider || "mango"}`;
@@ -580,8 +579,7 @@ function loadAuthCache() {
 
   try {
     const data = JSON.parse(raw);
-    if (!data || !data.savedAt) return null;
-    if (Date.now() - data.savedAt > AUTH_TTL_MS) return null;
+    if (!data || !data.sessionToken) return null;
     return data;
   } catch (_) {
     return null;
@@ -1029,12 +1027,8 @@ async function init() {
   // Если восстановили сессию — загружаем данные как после логина
   if (state.auth.sessionToken && mainScreenEl && !mainScreenEl.classList.contains("hidden")) {
     loadInitialData().catch((err) => {
+      // Ошибка загрузки данных — не выход из портала: сохранённый вход остаётся
       console.error("Auto-login loadInitialData error:", err);
-      clearAuthCache();
-      showLoginScreen();
-      if (emailRequestErrorEl) {
-        emailRequestErrorEl.textContent = "Сессия истекла — войдите снова";
-      }
     });
   }
 }
